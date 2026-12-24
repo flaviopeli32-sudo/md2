@@ -389,6 +389,7 @@ function createWindow(projectPath, sentryEnabled) {
         windowStateKeeper,
     });
     closeCoordinator.bindWindow(window);
+    require('./src/integrations/md2_bridge').attach(window, ipcMain, rendererTarget.trustedLocation);
     registerRendererExitDiagnostics(window.webContents, {
         hasActiveActionRun: () => actionRunnerService.listActiveRuns().length > 0,
         log: console.error,
@@ -489,3 +490,4 @@ app.on('before-quit', (event) => {
 ipcMain.on(LIFECYCLE_FLUSH_RESULT_CHANNEL, (event, result) => {
     closeCoordinator.handleFlushResult(event.sender, result);
 });
+

@@ -2,8 +2,8 @@ name: MD2 RSBIM Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/rsbim-windows.yml']
+    branches: [main, 'feat/md2-mcp-sessions']
+    paths: ['.github/workflows/rsbim-windows.yml', 'app/src/md2_bridge.ts', 'desktop/src/integrations/md2_bridge.js']
 permissions:
   contents: read
 jobs:
@@ -48,3 +48,4 @@ jobs:
           name: MD2-RSBIM-Windows
           path: release/MD2-RSBIM-Setup-x64.exe
           if-no-files-found: error
+

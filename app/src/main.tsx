@@ -34,4 +34,6 @@ async function bootstrap() {
     )
 }
 
-void bootstrap()
+import { mountBridge } from './md2_bridge'
+void bootstrap().then(mountBridge)
+
