@@ -21,6 +21,7 @@ jobs:
           cache-dependency-path: |
             app/package-lock.json
             desktop/package-lock.json
+      - run: node --test bridge/test.cjs
       - run: npm ci --prefix desktop --no-audit --no-fund
       - run: npm ci --prefix app --no-audit --no-fund
       - name: Test provider isolation and launch
@@ -40,7 +41,7 @@ jobs:
       - name: Verify packaged providers
         working-directory: desktop
         run: |
-          node -e "const a=require('@electron/asar'),p='../release/win-unpacked/resources/app.asar',files=a.listPackage(p).map(x=>x.replaceAll('\\','/').replace(/^[/]+/,''));console.log(files.filter(x=>x.endsWith('.html')));for(const f of ['desktop/main.js','desktop/src/shell/preload.js','desktop/renderer/index.html','desktop/src/actions/agent/antigravity_turn.js','shared/action_definitions.mjs','shared/agent_profiles.mjs'])if(!files.includes(f))throw Error(f);if(!files.some(x=>x.startsWith('desktop/renderer/assets/')&&x.endsWith('.js')))throw Error('Missing renderer scripts')"
+          node -e "const a=require('@electron/asar'),p='../release/win-unpacked/resources/app.asar',files=a.listPackage(p).map(x=>x.replaceAll('\\','/').replace(/^[/]+/,''));console.log(files.filter(x=>x.endsWith('.html')));for(const f of ['desktop/main.js','desktop/src/integrations/md2_bridge.js','desktop/src/shell/preload.js','desktop/renderer/index.html','desktop/src/actions/agent/antigravity_turn.js','shared/action_definitions.mjs','shared/agent_profiles.mjs'])if(!files.includes(f))throw Error(f);if(!files.some(x=>x.startsWith('desktop/renderer/assets/')&&x.endsWith('.js')))throw Error('Missing renderer scripts')"
           if ($LASTEXITCODE -ne 0) { throw 'Package check failed' }
           Get-FileHash ../release/MD2-RSBIM-Setup-x64.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v6

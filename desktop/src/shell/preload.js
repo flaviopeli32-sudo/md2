@@ -364,7 +364,7 @@ if (!isAllowedOrigin()) {
     contextBridge.exposeInMainWorld('md2Updates', updatesBridge);
 }
 
-contextBridge.exposeInMainWorld('md2LocalBridge', {
+if (isAllowedOrigin()) contextBridge.exposeInMainWorld('md2LocalBridge', {
     publish: value => ipcRenderer.send('rsbim:state', value),
     listen: fn => ipcRenderer.on('rsbim:call', (_, id, msg) => fn(id, msg)),
     reply: (id, value) => ipcRenderer.send('rsbim:reply', id, value),

@@ -24,6 +24,7 @@ function entries(){
         if(!/^[a-f0-9-]{36}\.json$/.test(f))continue
         try{
             const entry=JSON.parse(fs.readFileSync(path.join(folder,f),'utf8'))
+            if(process.platform==='win32'&&!Number.isInteger(entry.pid))continue
             if(!entry.endpoint.startsWith(process.platform==='win32'?'\\\\.\\pipe\\rsbim-md2-':path.join(os.tmpdir(),'md2-')))continue
             result.push({...entry,session:f.slice(0,-5)})
         }catch{}
