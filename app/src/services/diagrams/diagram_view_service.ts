@@ -810,16 +810,29 @@ export class DiagramViewService extends EventTarget {
     }
 
     /** Persists one empty root diagram and publishes it only after both files flush. */
-    async createEmptyDiagram(choice: EmptyDiagramChoice) {
+    async bridgeRead(id: string) {
+        this.requireReady()
+        const record = this.snapshot.index.diagrams[id]
+        if (!record?.path) throw Error('Unknown diagram')
+        const {diagram} = await loadDiagram(this.requireBinding(), record.path)
+        return {record, diagram}
+    }
+
+    bridgeDirty() {
+        return this.dependencies.getEditSession().read.getDirtySnapshot()
+    }
+
+    async createEmptyDiagram(choice: EmptyDiagramChoice, imported?: DiagramData) {
         const binding = this.requireBinding()
         this.requireReady()
         this.dependencies.requireWritable()
-        const diagram = createEmptyDiagramData(choice)
+        const diagram = imported ?? createEmptyDiagramData(choice)
         const content = serializeDiagramData(diagram)
         const record = await this.createEmptyDiagramRecord(binding, choice)
+        if (imported && (binding !== this.binding || this.bridgeDirty())) throw Error('Project or active editor changed')
         const index = addRecord(this.snapshot.index, record)
         validateDiagramPaths(index, binding.config.diagramsFolder)
-        this.dependencies.scheduleCommit({ content, path: record.path }, EMPTY_DIAGRAM_COMMIT_MESSAGE)
+        this.dependencies.scheduleCommit({ content, path: record.path }, imported ? 'Add architecture diagram via MD² MCP' : EMPTY_DIAGRAM_COMMIT_MESSAGE)
         this.scheduleIndexCommit(index)
         await this.dependencies.flushCommits()
         this.navigationToken += 1
@@ -1188,3 +1201,4 @@ export class DiagramViewService extends EventTarget {
 }
 
 export const diagramViewService = register('diagramViewService', new DiagramViewService())
+

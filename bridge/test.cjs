@@ -38,6 +38,9 @@ test('two stdio clients, two windows, competing leases and isolated Git branches
         const rows=['1','2'].map(uid=>({uid,id:'F_'+uid,column:'to fix',selected:uid==='1'}))
         brokers.push(start({root,branch:'dev',mode:name==='Tracker'?'read':'write'},async(op,a)=>{
             if(op==='board')return {rows,internalAgents:0}
+            if(op==='diagrams')return {current:'a'}
+            if(op==='diagram')return {id:a.diagramId}
+            if(op==='architecture')return {created:JSON.parse(a.json).title}
             if(op==='read')return {content:name}
             if(op==='create'){rows.push(a);return {created:true}}
             if(op==='move'){rows.find(r=>r.uid===a.uid).column=a.column;return {moved:a.uid}}
@@ -46,12 +49,17 @@ test('two stdio clients, two windows, competing leases and isolated Git branches
     }
     const c=client('Codex',t),g=client('Antigravity',t)
     assert.equal((await c('initialize')).serverInfo.name,'rsbim-md2')
-    assert.equal((await g('tools/list')).tools.length,8)
+    assert.equal((await g('tools/list')).tools.length,11)
     let list=await c("sessions")
     for(let i=0;i<20&&list.length<2;i++){await new Promise(r=>setTimeout(r,100));list=await c("sessions")}
     assert.equal(list.length,2)
     const args=(name)=>({session:list.find(r=>r.root.endsWith(name)).session,branch:'dev'})
     const d=args('DDD demo'),b=args('Tracker'),one={...d,uid:'1'},two={...d,uid:'2'}
+    assert.equal((await g('diagrams',d)).current,'a')
+    assert.equal((await c('diagram',{...d,diagramId:'a'})).id,'a')
+    const diagram={allowEffects:true,json:JSON.stringify({title:'System'})}
+    await assert.rejects(c('architecture',{...b,...diagram}),/write/)
+    assert.equal((await c('architecture',{...d,...diagram})).created,'System')
     assert.equal((await g('board',d)).rows[0].selected,true)
     assert.equal((await c('read',{...b,uid:'1'})).content,'Tracker')
     await assert.rejects(c('board',{...d,branch:'beta'}),/mismatch/)

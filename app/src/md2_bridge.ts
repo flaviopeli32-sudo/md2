@@ -1,3 +1,5 @@
+import { diagramViewService as view } from './services/diagrams/diagram_view_service'
+import { parseDiagramData } from './services/diagrams/diagram_data'
 import { dataService as data } from './services/data/data_service'
 import { cardPopupService } from './services/card_popup_service'
 import { projectSessionService as session } from './services/project/project_session_service'
@@ -53,6 +55,26 @@ export function mountBridge() {
         const {snapshot,runningAgents}=data.getState()
         const cfg=data.getConfig()
         if (!snapshot||!cfg) throw Error('Loading')
+        if (['diagrams','diagram','architecture'].includes(req.op)) {
+            await view.open()
+            if (data.getState().project?.rootPath!==req.root||sync().branch!==req.branch) throw Error('Session changed')
+            const index=view.getIndexSnapshot()
+            if (req.op==='diagrams') return {current:index.activePath.at(-1),selection:view.getCurrentSelectedItemSnapshot(),unsaved:view.bridgeDirty(),diagrams:Object.values(index.diagrams)}
+            if (req.op==='diagram') return {...await view.bridgeRead(req.args.diagramId),savedVersion:true,editorDirty:view.bridgeDirty()}
+            if (mode.value!=='write'||session.isReadOnly||view.bridgeDirty()) throw Error('Enable writes and save pending diagram edits first')
+            const input=JSON.parse(req.args.json)
+            if (!input.meta) {
+                const roles = new Set<string>(), kinds = new Set<string>()
+                for (const n of input.nodes) { n.role??='backend'; roles.add(n.role); n.legendEntryId='role-'+n.role }
+                for (const e of input.edges) { e.kind??='connection'; kinds.add(e.kind); e.legendEntryId='edge-'+e.kind }
+                const legend=[...[...roles].map(role=>({id:'role-'+role,label:role,role})),...[...kinds].map(kind=>({id:'edge-'+kind,label:kind,kind,useLabelAsDefault:false}))]
+                input.meta={version:3,type:'architecture',title:input.title,description:input.description,legend}
+            }
+            const diagram=parseDiagramData(JSON.stringify(input))
+            if (diagram.meta.type!=='architecture') throw Error('Expected architecture')
+            const {title,description}=diagram.meta
+            return view.createEmptyDiagram({id:'architecture',label:'Architecture',type:'architecture',title,description},diagram)
+        }
         const cards=snapshot.activeCards
         const top=cardPopupService.getSnapshot().at(-1)
         const doc=openFilesService.getSnapshot().activeDocument

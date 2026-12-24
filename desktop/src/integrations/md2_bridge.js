@@ -29,6 +29,12 @@ function start(state,call,notice){
         const info={session:id,root:state.root,branch,head,mode:state.mode}
         if(op==='info')return info
         check(a.session===id&&a.branch===branch,'Session/branch mismatch')
+        if(op==='diagrams')return call(op,{})
+        if(op==='diagram')return call(op,{diagramId:field(a.diagramId)})
+        if(op==='architecture'){
+            check(state.mode==='write'&&a.allowEffects===true,'Creating a diagram needs write and allowEffects=true')
+            return call(op,{json:field(a.json,92000)})
+        }
         const board=await call('board',{})
         check(!closed,'Session changed')
         if(op==='board')return {...info,...board,rows:board.rows.filter(r=>!a.column||a.column===r.column).map(r=>{
