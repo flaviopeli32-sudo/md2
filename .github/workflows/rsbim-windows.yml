@@ -1,0 +1,44 @@
+name: MD2 RSBIM Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rsbim-windows.yml']
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --prefix desktop --no-audit --no-fund
+      - run: npm ci --prefix app --no-audit --no-fund
+      - name: Test provider isolation and launch
+        working-directory: desktop
+        run: npm run test -- src/actions/agent/antigravity_turn.test.mjs src/actions/agent/agent_profiles.test.mjs src/actions/agent/agent_runner_state.test.mjs
+      - run: npm run build --prefix app
+      - name: Package separate Windows x64 installer
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx --no-install electron-builder --config packaging/fork_config.js --win nsis --x64 --publish never
+      - name: Verify packaged providers
+        working-directory: desktop
+        run: |
+          node -e "const a=require('@electron/asar'),p='../release/win-unpacked/resources/app.asar';for(const f of ['desktop/main.js','desktop/renderer/index.html','desktop/src/actions/agent/antigravity_turn.js','shared/agent_profiles.mjs'])if(!a.extractFile(p,f).length)throw Error(f)"
+          Get-FileHash ../release/MD2-RSBIM-Setup-x64.exe -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MD2-RSBIM-Windows
+          path: release/MD2-RSBIM-Setup-x64.exe
+          if-no-files-found: error

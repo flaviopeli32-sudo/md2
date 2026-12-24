@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const crossSpawn = require('cross-spawn');
+const { AntigravityTurn, encodeAntigravityPrompt } = require('./antigravity_turn');
 const { cancelUnfinishedTools } = require('./cancel_unfinished_tools');
 
 const {
@@ -239,7 +240,8 @@ class AgentRunnerService {
         const environment = createAgentEnvironment(this.environment, agent, request.agentTaskTrackingEnabled === true, account);
         const executable = await this.executableResolver.find(configuredExecutable, { cwd: rootPath, env: environment });
         if (!executable) throw new Error(`Executable not found for ${agent}: ${configuredExecutable}`);
-        const argumentsList = streaming ? configuredArguments : [...configuredArguments, prompt];
+        const antigravity = agent === 'antigravity' && !streaming;
+        const argumentsList = streaming || antigravity ? configuredArguments : [...configuredArguments, prompt];
         this.requestUsagePoll({ accountId: account?.id ?? null, agent, environment, executable, rootPath });
         const child = this.spawn(executable, argumentsList, {
             cwd: rootPath,
@@ -285,6 +287,7 @@ class AgentRunnerService {
             providerConversationId: request.providerConversationId,
             rootPath,
         });
+        if (antigravity) run.antigravity = new AntigravityTurn();
         this.processes.set(id, run);
         this.runningConversationIds.add(conversation.id);
 
@@ -305,6 +308,8 @@ class AgentRunnerService {
             } catch (error) {
                 console.error('[agent:start-session]', run.id, redactSecrets(String(error), run.secretValues));
             }
+        } else if (antigravity) {
+            child.stdin.end(encodeAntigravityPrompt(prompt, request.contextInput));
         } else {
             if (typeof request.contextInput === 'string' && request.contextInput.length > 0) child.stdin.write(request.contextInput);
             child.stdin.end();
@@ -519,6 +524,10 @@ class AgentRunnerService {
         const run = this.processes.get(runId);
         if (!run) return;
 
+        if (channel === 'stdout' && run.antigravity) {
+            run.antigravity.push(chunk);
+            return;
+        }
         const content = chunk.toString();
         if (channel === 'stdout' && run.protocolLines) {
             run.protocolLines.push(chunk);
@@ -817,6 +826,15 @@ class AgentRunnerService {
             }
             this.flushStderr(runId);
             await run.stderrHandling;
+            if (run.antigravity && !run.cancelled) {
+                const { error, response } = run.antigravity.finish();
+                if (response) this.recordOutput(runId, 'stdout', response);
+                if (error || /permission denied|action blocked|requires approval/iu.test(run.stderr)) {
+                    const reason = error || 'Antigravity requires approval. Review the CLI permissions.';
+                    this.recordOutput(runId, 'stderr', reason);
+                    exitCode = 1;
+                }
+            }
             const completedAt = new Date().toISOString();
             if (run.streaming && !run.finishing && !run.cancelled && !run.streamingFailure && !run.suspended) {
                 run.streamingFailure = new Error('Streaming agent process exited before Finish');

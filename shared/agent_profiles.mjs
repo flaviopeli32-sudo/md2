@@ -69,6 +69,13 @@ export const BUILTIN_AGENT_PROFILES = [
         models: ['default', 'sonnet', 'fable', 'opus', 'haiku'],
         name: 'claude',
     },
+    {
+        command: ['agy', '--input-format', 'stream-json', '--output-format', 'stream-json', '--print-timeout', '30m'],
+        defaultThinkingLevel: 'none',
+        modelArgument: '--model',
+        models: [],
+        name: 'antigravity',
+    },
 ]
 
 function requireString(value, fieldName) {

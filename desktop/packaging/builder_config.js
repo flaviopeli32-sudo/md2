@@ -148,6 +148,7 @@ module.exports = {
     PRODUCT_NAME,
     SIGNING_SECRETS_PATH,
     createBuilderConfig,
+    createCommonConfig,
     createLinuxBuilderConfig,
     createSigntoolOptions,
     loadSigningSecrets,

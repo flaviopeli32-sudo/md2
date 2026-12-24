@@ -46,8 +46,12 @@ class ActionAgentExecutor {
         const permissionMode = input.runInput.permissionMode ?? input.action.permissionMode;
         const thinkingLevel = input.runInput.thinkingLevel ?? input.action.thinkingLevel;
         const speedMode = input.runInput.speedMode ?? input.action.speedMode;
-        const streaming = input.action.streaming;
-        const resolvedAgent = resolveAgentExecution(config, {
+        const selectedAgent = input.runInput.agent || input.action.agent || config.agentSelection.activeAgent;
+        const streaming = selectedAgent !== 'antigravity' && input.action.streaming;
+        const resolvedAgent = resolveAgentExecution(config, selectedAgent === 'antigravity' ? {
+            agent: selectedAgent,
+            ...(input.runInput.model ? { model: input.runInput.model } : {}),
+        } : {
             ...(input.runInput.accountId
                 ? { accountId: input.runInput.accountId }
                 : (input.action.accountId ? { accountId: input.action.accountId } : {})),
